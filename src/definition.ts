@@ -20,6 +20,7 @@ export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
     events: [
       { type: 'fishbowl.started', description: { zh: 'World 挂载完成。', en: 'The World was mounted.' } },
       { type: 'fishbowl.turn', description: { zh: '鱼缸小镇发来一个回合。', en: 'A turn arrived from the fishbowl town.' } },
+      { type: 'fishbowl.connection', description: { zh: '和鱼缸小镇的连接断开或恢复。', en: 'The connection to the fishbowl town dropped or came back.' } },
     ],
   },
 };

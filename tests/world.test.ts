@@ -51,4 +51,31 @@ describe('Fishbowl World', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('断开满 5 分钟才告诉她一次，恢复时再说一声', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    try {
+      const world = FISHBOWL.create(fakeWorldContext(FISHBOWL, { scratchDir }));
+      const host = new FakeHost();
+      await world.start(host);
+      const w = world as any;
+      const conn = () => host.events.filter((e) => e.type === 'fishbowl.connection').length;
+
+      await w.markDown();
+      vi.setSystemTime(4 * 60_000);
+      await w.markDown();
+      expect(conn()).toBe(0);
+
+      vi.setSystemTime(5 * 60_000);
+      await w.markDown();
+      await w.markDown();
+      expect(conn()).toBe(1);
+
+      await w.markUp();
+      expect(conn()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

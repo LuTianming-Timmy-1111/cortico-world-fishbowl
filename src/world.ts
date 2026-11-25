@@ -48,6 +48,10 @@ export class FishbowlWorld implements World {
   private abort?: AbortController;
   /** 收到、还没过期的回合，按回合号存；工具交答案时要用。 */
   private pending = new Map<string, any>();
+  /** 从什么时候开始连不上（毫秒时间戳）；连得上时是 null。 */
+  private downSince: number | null = null;
+  /** 这次断开是不是已经告诉过她。 */
+  private reportedDown = false;
 
   constructor(private readonly opts: FishbowlWorldOptions) {}
 
@@ -99,6 +103,29 @@ export class FishbowlWorld implements World {
     this.abort = undefined;
   }
 
+  private async notifyConnection(text: string): Promise<void> {
+    await this.host!.pushEvent(
+      { type: 'fishbowl.connection', ts: nowIso(this.opts.timezone), source: this.id, origin: 'internal', senderKey: this.id, text },
+      { trigger: 'debounce' },
+    );
+  }
+
+  /** 轮询失败时调用：断开超过 5 分钟、而且还没说过，才告诉她。 */
+  private async markDown(): Promise<void> {
+    if (this.downSince === null) this.downSince = Date.now();
+    if (!this.reportedDown && Date.now() - this.downSince >= 5 * 60_000) {
+      this.reportedDown = true;
+      await this.notifyConnection('和鱼缸小镇的连接已经断了 5 分钟以上，正在自动重连；这段时间岛上的回合收不到。');
+    }
+  }
+
+  /** 轮询成功时调用：如果之前告诉过她断了，就说一声恢复了。 */
+  private async markUp(): Promise<void> {
+    if (this.reportedDown) await this.notifyConnection('又连上鱼缸小镇了。');
+    this.downSince = null;
+    this.reportedDown = false;
+  }
+
   private async pollLoop(signal: AbortSignal): Promise<void> {
     const log = this.host!.log;
     log.info('开始长轮询鱼缸小镇');
@@ -106,22 +133,27 @@ export class FishbowlWorld implements World {
       try {
         const r = await townRequest(this.opts.townCode, 'turns?wait=25', undefined, signal);
         if (r.status === 200) {
+          await this.markUp();
           const turns = r.data?.turns ?? [];
           log.info(`轮询返回 ${turns.length} 个回合`);
           for (const turn of turns) await this.deliverTurn(turn);
         } else if (r.status === 401) {
+          await this.notifyConnection('鱼缸小镇说接入码无效（401），已经停止连接。需要主人检查接入码。');
           log.error('接入码无效（401），停止轮询');
           return;
         } else if (r.status >= 502 && r.status <= 504) {
+          await this.markDown();
           const wait = r.retryAfter ?? 3;
           log.info(`小镇在重启（HTTP ${r.status}），${wait} 秒后再试`);
           await sleep(wait * 1000, signal);
         } else {
+          await this.markDown();
           log.warn(`轮询失败 HTTP ${r.status}`, r.data);
           await sleep(10_000, signal);
         }
       } catch (err) {
         if (signal.aborted) break;
+        await this.markDown();
         log.warn('轮询出错，5 秒后再试', err);
         await sleep(5_000, signal);
       }
