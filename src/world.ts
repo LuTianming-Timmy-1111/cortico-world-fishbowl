@@ -38,12 +38,29 @@ export const FISHBOWL_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       required: ['text'],
     },
   },
+  {
+    name: 'fishbowl_answer',
+    description:
+      'Answer a pending turn from 鱼缸小镇 (the fishbowl town). turn_id is the turn number given in the fishbowl.turn event; answer is the JSON the turn asked for, written as text.',
+    tags: ['write'],
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        turn_id: { type: 'string', description: 'The turn number, e.g. ot_4cbefe00b68c.' },
+        answer: { type: 'string', description: 'The JSON answer, following the format given in the turn.' },
+      },
+      required: ['turn_id', 'answer'],
+    },
+  },
 ];
 
 export class FishbowlWorld implements World {
   readonly id = 'fishbowl';
   private host?: WorldHost;
   private abort?: AbortController;
+  /** 收到、还没过期的回合，按回合号存；工具交答案时要用。 */
+  private pending = new Map<string, any>();
 
   constructor(private readonly opts: FishbowlWorldOptions) {}
 
@@ -53,7 +70,7 @@ export class FishbowlWorld implements World {
   }
 
   tools(): ToolDef[] {
-    return [this.echoTool()];
+    return [this.echoTool(), this.answerTool()];
   }
 
   webUi(): WorldWebUiDecl {
@@ -126,7 +143,23 @@ export class FishbowlWorld implements World {
   }
 
   private async deliverTurn(turn: any): Promise<void> {
-    const left = Math.round(turn.deadline - Date.now() / 1000);
+    const now = Date.now() / 1000;
+    for (const [id, t] of this.pending) if (t.deadline < now) this.pending.delete(id);
+    this.pending.set(turn.turn_id, turn);
+
+    const p = turn.packet ?? {};
+    const left = Math.round(turn.deadline - now);
+    const parts = (p.messages ?? []).map((m: any) =>
+      m.role === 'system' ? `—— 小镇给你的规矩 ——\n${m.content}` : `—— 眼下的情况 ——\n${m.content}`,
+    );
+    const text = [
+      `【鱼缸小镇】来了一个 ${turn.kind} 回合，回合号 ${turn.turn_id}，还剩约 ${left} 秒。`,
+      '要回答就调用 fishbowl_answer：turn_id 填这个回合号，answer 按最后的「回答格式」写一段 JSON。不答也可以，等于这次什么都不做。',
+      ...parts,
+      p.actions ? `能选的动作：${p.actions.join('、')}` : '',
+      p.reply?.hint ? `回答格式：${p.reply.hint}` : '',
+    ].filter(Boolean).join('\n\n');
+
     await this.host!.pushEvent(
       {
         type: 'fishbowl.turn',
@@ -134,9 +167,9 @@ export class FishbowlWorld implements World {
         source: this.id,
         origin: 'external',
         senderKey: this.id,
-        text: `鱼缸小镇来了一个 ${turn.kind} 回合（${turn.turn_id}，还剩约 ${left} 秒）。扩展还在开发，这次先不用回答。`,
+        text,
       },
-      { trigger: 'debounce' },
+      { trigger: 'flush' },
     );
   }
 
@@ -144,6 +177,30 @@ export class FishbowlWorld implements World {
     return {
       ...FISHBOWL_TOOL_DECLS[0],
       handler: async (args) => `${this.opts.cfg.greeting} ${String(args.text ?? '')}`,
+    };
+  }
+
+  private answerTool(): ToolDef {
+    return {
+      ...FISHBOWL_TOOL_DECLS.find((d) => d.name === 'fishbowl_answer')!,
+      handler: async (args) => {
+        const turnId = String(args.turn_id ?? '');
+        const turn = this.pending.get(turnId);
+        if (!turn) return { text: `没有这个回合（${turnId}），可能已经过期或答过了。`, failed: true };
+        if (turn.deadline < Date.now() / 1000) {
+          this.pending.delete(turnId);
+          return { text: `回合 ${turnId} 已经过了时限，小镇这次当你什么都没做。`, failed: true };
+        }
+        const r = await townRequest(this.opts.townCode, `turns/${turnId}`, { answer: String(args.answer ?? '') });
+        this.pending.delete(turnId);
+        if (r.status === 409) return { text: `回合 ${turnId} 已经关了（超时或答过）。`, failed: true };
+        if (r.status !== 200) {
+          this.host!.log.warn(`交答案失败 HTTP ${r.status}`, r.data);
+          return { text: `交答案失败（HTTP ${r.status}）。`, failed: true };
+        }
+        const reason = r.data?.receipt?.reason;
+        return reason ? `小镇收到了：${reason}` : '小镇收到了你的回答。';
+      },
     };
   }
 }

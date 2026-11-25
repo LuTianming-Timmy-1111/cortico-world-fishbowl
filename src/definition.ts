@@ -16,6 +16,7 @@ export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
   describe: {
     tools: describeTools(FISHBOWL_TOOL_DECLS, {
       fishbowl_echo: { zh: '把一段文字加上配置的开头一句原样返回。', en: 'Returns the given text prefixed with the configured greeting.' },
+      fishbowl_answer: { zh: '回答鱼缸小镇发来的一个回合。', en: 'Answers a pending turn from the fishbowl town.' },
     }),
     events: [
       { type: 'fishbowl.started', description: { zh: 'World 挂载完成。', en: 'The World was mounted.' } },
