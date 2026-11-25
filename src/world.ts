@@ -104,6 +104,7 @@ export class FishbowlWorld implements World {
         if (r.status === 200) {
           const turns = r.data?.turns ?? [];
           log.info(`轮询返回 ${turns.length} 个回合`);
+          for (const turn of turns) await this.deliverTurn(turn);
         } else if (r.status === 401) {
           log.error('接入码无效（401），停止轮询');
           return;
@@ -122,6 +123,21 @@ export class FishbowlWorld implements World {
       }
     }
     log.info('长轮询已停止');
+  }
+
+  private async deliverTurn(turn: any): Promise<void> {
+    const left = Math.round(turn.deadline - Date.now() / 1000);
+    await this.host!.pushEvent(
+      {
+        type: 'fishbowl.turn',
+        ts: nowIso(this.opts.timezone),
+        source: this.id,
+        origin: 'external',
+        senderKey: this.id,
+        text: `鱼缸小镇来了一个 ${turn.kind} 回合（${turn.turn_id}，还剩约 ${left} 秒）。扩展还在开发，这次先不用回答。`,
+      },
+      { trigger: 'debounce' },
+    );
   }
 
   private echoTool(): ToolDef {
