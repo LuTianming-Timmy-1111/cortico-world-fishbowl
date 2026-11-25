@@ -1,0 +1,20 @@
+import { describeTools, type WorldDefinition } from 'cortico/world.ts';
+import { FISHBOWL_DEFAULTS, type FishbowlConfigSection } from './config.ts';
+import { FISHBOWL_TOOL_DECLS, FishbowlWorld } from './world.ts';
+
+export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
+  id: 'fishbowl',
+  label: 'Fishbowl',
+  defaults: () => ({ ...FISHBOWL_DEFAULTS }),
+  // `ctx.cfg` 是 `worlds.fishbowl` 的活引用:热改的键现读即生效。
+  create: (ctx) => new FishbowlWorld({ cfg: ctx.cfg, timezone: ctx.timezone }),
+  // 自描述:可能出现的全部工具与会推出的全部事件,不进提示词。
+  describe: {
+    tools: describeTools(FISHBOWL_TOOL_DECLS, {
+      fishbowl_echo: { zh: '把一段文字加上配置的开头一句原样返回。', en: 'Returns the given text prefixed with the configured greeting.' },
+    }),
+    events: [
+      { type: 'fishbowl.started', description: { zh: 'World 挂载完成。', en: 'The World was mounted.' } },
+    ],
+  },
+};
