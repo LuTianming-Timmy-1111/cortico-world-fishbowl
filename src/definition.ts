@@ -1,5 +1,5 @@
 import { describeTools, type WorldDefinition } from 'cortico/world.ts';
-import { FISHBOWL_DEFAULTS, type FishbowlConfigSection } from './config.ts';
+import { FISHBOWL_DEFAULTS, FISHBOWL_SECRETS, type FishbowlConfigSection } from './config.ts';
 import { FISHBOWL_TOOL_DECLS, FishbowlWorld } from './world.ts';
 
 export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
@@ -7,7 +7,11 @@ export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
   label: 'Fishbowl',
   defaults: () => ({ ...FISHBOWL_DEFAULTS }),
   // `ctx.cfg` 是 `worlds.fishbowl` 的活引用:热改的键现读即生效。
-  create: (ctx) => new FishbowlWorld({ cfg: ctx.cfg, timezone: ctx.timezone }),
+  create: (ctx) => new FishbowlWorld({
+    cfg: ctx.cfg,
+    timezone: ctx.timezone,
+    townCode: ctx.secret(FISHBOWL_SECRETS.townCode),
+  }),
   // 自描述:可能出现的全部工具与会推出的全部事件,不进提示词。
   describe: {
     tools: describeTools(FISHBOWL_TOOL_DECLS, {

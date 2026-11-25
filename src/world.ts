@@ -10,6 +10,8 @@ export interface FishbowlWorldOptions {
   /** `worlds.fishbowl` 的活引用。 */
   cfg: FishbowlConfigSection;
   timezone: string;
+  /** 小镇接入码；部署没配时是空串。 */
+  townCode: string;
 }
 
 /** 全部工具的声明;定义里的 describe 与 `tools()` 都取它。 */
@@ -67,7 +69,9 @@ export class FishbowlWorld implements World {
       source: this.id,
       origin: 'internal',
       senderKey: this.id,
-      text: 'Fishbowl World 已挂载,fishbowl_echo 可用。',
+      text: this.opts.townCode
+        ? 'Fishbowl World 已挂载，接入码已配置，准备连接鱼缸小镇。'
+        : 'Fishbowl World 已挂载，但部署的 .env 里没有 FISHBOWL_TOWN_CODE，不会连接鱼缸小镇。',
     });
   }
 
