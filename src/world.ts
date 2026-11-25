@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import type { ToolDef, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';
-import { FISHBOWL_CONFIG_GROUP, type FishbowlConfigSection } from './config.ts';
+import type { FishbowlConfigSection } from './config.ts';
 import { townRequest } from './town.ts';
 
 /** 等 ms 毫秒；signal 被取消时立刻结束，不再傻等。 */
@@ -25,19 +25,6 @@ export interface FishbowlWorldOptions {
 
 /** 全部工具的声明;定义里的 describe 与 `tools()` 都取它。 */
 export const FISHBOWL_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
-  {
-    name: 'fishbowl_echo',
-    description: 'Echo the given text back, prefixed with the configured greeting.',
-    tags: ['read'],
-    parameters: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        text: { type: 'string', description: 'Text to echo.' },
-      },
-      required: ['text'],
-    },
-  },
   {
     name: 'fishbowl_answer',
     description:
@@ -66,24 +53,24 @@ export class FishbowlWorld implements World {
 
   /** 只报值;前缀文本一律来自 ENV_PROMPT.md 模板。 */
   envPromptVars(): Record<string, string> {
-    return { 'fishbowl.greeting': this.opts.cfg.greeting };
+    return {};
   }
 
   tools(): ToolDef[] {
-    return [this.echoTool(), this.answerTool()];
+    return [this.answerTool()];
   }
 
   webUi(): WorldWebUiDecl {
     return {
-      config: [FISHBOWL_CONFIG_GROUP],
+      config: [],
       promptDocs: [
         {
           key: 'worlds.fishbowl.envPrompt',
-          title: 'Fishbowl · 环境提示词',
-          description: '示例 World 进 system 前缀的那一段。',
+          title: '鱼缸小镇 · 环境提示词',
+          description: '鱼缸小镇 World 进 system 前缀的那一段。',
           path: ENV_PROMPT_FILE,
           role: 'envPrompt',
-          vars: [{ name: 'fishbowl.greeting', description: '配置里的回执开头,此刻的值。' }],
+          vars: [],
         },
       ],
     };
@@ -171,13 +158,6 @@ export class FishbowlWorld implements World {
       },
       { trigger: 'flush' },
     );
-  }
-
-  private echoTool(): ToolDef {
-    return {
-      ...FISHBOWL_TOOL_DECLS[0],
-      handler: async (args) => `${this.opts.cfg.greeting} ${String(args.text ?? '')}`,
-    };
   }
 
   private answerTool(): ToolDef {

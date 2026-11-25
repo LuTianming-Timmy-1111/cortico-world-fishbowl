@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import type { ToolCallContext } from 'cortico/core/types.ts';
 import { dryMountWorld, fakeWorldContext } from 'cortico/extensions/dry-mount.ts';
 import { FISHBOWL } from '../src/definition.ts';
-import { FISHBOWL_DEFAULTS } from '../src/config.ts';
 import { FakeHost } from './helpers/fake-host.ts';
 
 let scratchDir: string;
@@ -27,13 +26,10 @@ describe('Fishbowl World', () => {
     await world.stop();
   });
 
-  it('fishbowl_echo 使用配置的回执开头，配置修改立即生效', async () => {
-    const ctx = fakeWorldContext(FISHBOWL, { scratchDir });
-    const world = FISHBOWL.create(ctx);
-    const echo = world.tools().find((t) => t.name === 'fishbowl_echo')!;
-    const call = {} as ToolCallContext;
-    expect(await echo.handler({ text: 'hi' }, call)).toBe(`${FISHBOWL_DEFAULTS.greeting} hi`);
-    ctx.persist({ greeting: 'Hello.' });
-    expect(await echo.handler({ text: 'hi' }, call)).toBe('Hello. hi');
+  it('fishbowl_answer 遇到不认识的回合号，直接报失败，不发请求', async () => {
+    const world = FISHBOWL.create(fakeWorldContext(FISHBOWL, { scratchDir }));
+    const answer = world.tools().find((t) => t.name === 'fishbowl_answer')!;
+    const out = await answer.handler({ turn_id: 'ot_nope', answer: '{}' }, {} as ToolCallContext);
+    expect(out).toMatchObject({ failed: true });
   });
 });

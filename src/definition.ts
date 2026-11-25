@@ -15,7 +15,6 @@ export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
   // 自描述:可能出现的全部工具与会推出的全部事件,不进提示词。
   describe: {
     tools: describeTools(FISHBOWL_TOOL_DECLS, {
-      fishbowl_echo: { zh: '把一段文字加上配置的开头一句原样返回。', en: 'Returns the given text prefixed with the configured greeting.' },
       fishbowl_answer: { zh: '回答鱼缸小镇发来的一个回合。', en: 'Answers a pending turn from the fishbowl town.' },
     }),
     events: [
