@@ -78,4 +78,18 @@ describe('Fishbowl World', () => {
       vi.useRealTimers();
     }
   });
+
+  it('镇上的新闻：广告和回执跳过，其他的用 facts 写成一句话', async () => {
+    const world = FISHBOWL.create(fakeWorldContext(FISHBOWL, { scratchDir }));
+    const host = new FakeHost();
+    await world.start(host);
+    const w = world as any;
+
+    await w.deliverNews({ kind: 'ad', data: { facts: '某店登了广告' } });
+    await w.deliverNews({ kind: 'outside_receipt', data: { reason: '喝了糖水' } });
+    await w.deliverNews({ kind: 'buddy', data: { facts: '大肥鱼·米说这几天带带你' } });
+
+    const news = host.events.filter((e) => e.type === 'fishbowl.news');
+    expect(news.map((e) => e.text)).toEqual(['【鱼缸小镇·buddy】大肥鱼·米说这几天带带你']);
+  });
 });

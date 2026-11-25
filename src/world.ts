@@ -4,6 +4,11 @@ import type { ToolDef, World, WorldWebUiDecl, WorldHost } from 'cortico/core/typ
 import { nowIso } from 'cortico/core/util.ts';
 import type { FishbowlConfigSection } from './config.ts';
 import { townRequest, type TownResponse } from './town.ts';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** 这些种类不送给她：回执在工具里已经看过，广告是噪音。 */
+const SKIP_NEWS = new Set(['outside_receipt', 'ad']);
 
 /** 等 ms 毫秒；signal 被取消时立刻结束，不再傻等。 */
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -21,6 +26,8 @@ export interface FishbowlWorldOptions {
   timezone: string;
   /** 小镇接入码；部署没配时是空串。 */
   townCode: string;
+  /** 本 World 的数据目录，存事件游标。 */
+  dataDir: string;
 }
 
 /** 全部工具的声明;定义里的 describe 与 `tools()` 都取它。 */
@@ -96,6 +103,7 @@ export class FishbowlWorld implements World {
     if (!this.opts.townCode) return;
     this.abort = new AbortController();
     void this.pollLoop(this.abort.signal);
+    void this.eventsLoop(this.abort.signal);
   }
 
   async stop(): Promise<void> {
@@ -159,6 +167,45 @@ export class FishbowlWorld implements World {
       }
     }
     log.info('长轮询已停止');
+  }
+
+  /** 每分钟读一次镇上的事件，游标存在数据目录里，重启后接着读。 */
+  private async eventsLoop(signal: AbortSignal): Promise<void> {
+    const file = join(this.opts.dataDir, 'events-cursor.txt');
+    while (!signal.aborted) {
+      try {
+        const after = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+        const path = after ? `events?after=${encodeURIComponent(after)}&limit=50` : 'events?limit=50';
+        const r = await townRequest(this.opts.townCode, path, undefined, signal);
+        if (r.status === 200) {
+          for (const item of r.data?.items ?? []) await this.deliverNews(item);
+          if (r.data?.next) writeFileSync(file, String(r.data.next));
+        } else {
+          this.host!.log.warn(`读小镇事件失败 HTTP ${r.status}`, r.data);
+        }
+      } catch (err) {
+        if (signal.aborted) break;
+        this.host!.log.warn('读小镇事件出错', err);
+      }
+      await sleep(60_000, signal);
+    }
+  }
+
+  private async deliverNews(item: any): Promise<void> {
+    if (SKIP_NEWS.has(item.kind)) return;
+    const d = item.data ?? {};
+    const body = d.facts ?? d.reason ?? JSON.stringify(d).slice(0, 500);
+    await this.host!.pushEvent(
+      {
+        type: 'fishbowl.news',
+        ts: nowIso(this.opts.timezone),
+        source: this.id,
+        origin: 'external',
+        senderKey: this.id,
+        text: `【鱼缸小镇·${item.kind}】${body}`,
+      },
+      { trigger: 'debounce' },
+    );
   }
 
   private async deliverTurn(turn: any): Promise<void> {
