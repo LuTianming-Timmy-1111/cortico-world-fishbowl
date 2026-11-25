@@ -171,7 +171,7 @@ export class FishbowlWorld implements World {
 
   /** 每分钟读一次镇上的事件，游标存在数据目录里，重启后接着读。 */
   private async eventsLoop(signal: AbortSignal): Promise<void> {
-    const file = join(this.opts.dataDir, 'events-cursor.txt');
+    const file = join(this.opts.dataDir, 'fishbowl-events-cursor.txt');
     while (!signal.aborted) {
       try {
         const after = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
