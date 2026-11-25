@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { ToolDef, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';
 import type { FishbowlConfigSection } from './config.ts';
-import { townRequest } from './town.ts';
+import { townRequest, type TownResponse } from './town.ts';
 
 /** 等 ms 毫秒；signal 被取消时立刻结束，不再傻等。 */
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -160,6 +160,23 @@ export class FishbowlWorld implements World {
     );
   }
 
+  /** 交答案；遇到 502-504 或网络出错，按 Retry-After（没有就 3 秒）重试，直到回合截止。 */
+  private async postAnswer(turnId: string, answer: string, deadline: number): Promise<TownResponse | null> {
+    for (;;) {
+      let r: TownResponse | null = null;
+      try {
+        r = await townRequest(this.opts.townCode, `turns/${turnId}`, { answer });
+      } catch (err) {
+        this.host!.log.warn(`交答案出错（${turnId}）`, err);
+      }
+      if (r && !(r.status >= 502 && r.status <= 504)) return r;
+      const wait = r?.retryAfter ?? 3;
+      if (Date.now() / 1000 + wait >= deadline) return r;
+      this.host!.log.info(`交答案没成功，${wait} 秒后重试（${turnId}）`);
+      await new Promise((res) => setTimeout(res, wait * 1000));
+    }
+  }
+
   private answerTool(): ToolDef {
     return {
       ...FISHBOWL_TOOL_DECLS.find((d) => d.name === 'fishbowl_answer')!,
@@ -171,7 +188,8 @@ export class FishbowlWorld implements World {
           this.pending.delete(turnId);
           return { text: `回合 ${turnId} 已经过了时限，小镇这次当你什么都没做。`, failed: true };
         }
-        const r = await townRequest(this.opts.townCode, `turns/${turnId}`, { answer: String(args.answer ?? '') });
+        const r = await this.postAnswer(turnId, String(args.answer ?? ''), turn.deadline);
+        if (!r) return { text: `网络出了问题，回合 ${turnId} 到截止都没交上。`, failed: true };
         this.pending.delete(turnId);
         if (r.status === 409) return { text: `回合 ${turnId} 已经关了（超时或答过）。`, failed: true };
         if (r.status !== 200) {

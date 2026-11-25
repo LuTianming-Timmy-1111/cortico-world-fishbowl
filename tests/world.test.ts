@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,5 +31,24 @@ describe('Fishbowl World', () => {
     const answer = world.tools().find((t) => t.name === 'fishbowl_answer')!;
     const out = await answer.handler({ turn_id: 'ot_nope', answer: '{}' }, {} as ToolCallContext);
     expect(out).toMatchObject({ failed: true });
+  });
+
+  it('交答案遇到 503 会重试，第二次成功', async () => {
+    const world = FISHBOWL.create(fakeWorldContext(FISHBOWL, { scratchDir }));
+    await world.start(new FakeHost());
+    (world as any).pending.set('ot_test', { turn_id: 'ot_test', deadline: Date.now() / 1000 + 60 });
+
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('busy', { status: 503, headers: { 'Retry-After': '0' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, receipt: { reason: '测试回执' } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const answer = world.tools().find((t) => t.name === 'fishbowl_answer')!;
+      const out = await answer.handler({ turn_id: 'ot_test', answer: '{}' }, {} as ToolCallContext);
+      expect(out).toBe('小镇收到了：测试回执');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
