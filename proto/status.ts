@@ -1,9 +1,5 @@
-const BASE = "https://fish.bside-moon.cn/town/api/outside/";
-const code = process.env.TOWN_CODE;
-if (!code) throw new Error("没有读到 TOWN_CODE，检查 .env");
+import { town } from "./town.ts";
 
-const res = await fetch(BASE + "status", {
-  headers: { Authorization: `Bearer ${code}` },
-});
-console.log("HTTP", res.status);
-console.log(await res.json());
+const r = await town("status");
+console.log("HTTP", r.status);
+console.log(JSON.stringify(r.data, null, 2));
