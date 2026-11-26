@@ -18,6 +18,8 @@ export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
     tools: describeTools(FISHBOWL_TOOL_DECLS, {
       fishbowl_answer: { zh: '回答鱼缸小镇发来的一个回合。', en: 'Answers a pending turn from the fishbowl town.' },
       fishbowl_phone: { zh: '在鱼缸小镇的小手机上给别的鱼发消息。', en: 'Sends a phone message to another fish in the fishbowl town.' },
+      fishbowl_look: { zh: '不等回合，查看鱼缸岛上的情况。', en: 'Looks something up on the island without waiting for a turn.' },
+      fishbowl_act: { zh: '不等回合，在鱼缸岛上做一件事。', en: 'Does one thing on the island without waiting for a turn.' },
     }),
     events: [
       { type: 'fishbowl.started', description: { zh: 'World 挂载完成。', en: 'The World was mounted.' } },

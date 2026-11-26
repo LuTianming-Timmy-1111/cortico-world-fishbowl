@@ -47,7 +47,6 @@ export const FISHBOWL_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       required: ['turn_id', 'answer'],
     },
   },
-
   {
     name: 'fishbowl_phone',
     description:
@@ -61,6 +60,35 @@ export const FISHBOWL_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
         text: { type: 'string', description: 'The message, at most 60 characters.' },
       },
       required: ['to', 'text'],
+    },
+  },
+  {
+    name: 'fishbowl_look',
+    description:
+      'Look something up on 鱼缸岛 right now, without waiting for a turn. Read-only and free. topic is one of: 我的, 地, 楼, 铺位, 店, 玩的, 订单, 缺的, 统计, 镇规, 怎么做, 我的店, 价, 地图, 样子, 镇民.',
+    tags: ['read'],
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        topic: { type: 'string', description: 'What to look at, e.g. 我的 or 店.' },
+        page: { type: 'integer', description: 'Page number for long lists, starting at 1.' },
+      },
+      required: ['topic'],
+    },
+  },
+  {
+    name: 'fishbowl_act',
+    description:
+      'Do one thing on 鱼缸岛 right now, without waiting for a turn. world is the same object you would write in a turn, e.g. {"do":"walk","to":"电玩城"} or {"do":"act","spot":"店号","what":"那件事"}. The owner\'s daily spending limit still applies.',
+    tags: ['write'],
+    parameters: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        world: { type: 'object', description: 'The island action, same shape as the "world" field in a turn answer.' },
+      },
+      required: ['world'],
     },
   },
 ];
@@ -84,7 +112,7 @@ export class FishbowlWorld implements World {
   }
 
   tools(): ToolDef[] {
-    return [this.answerTool(), this.phoneTool()];
+    return [this.answerTool(), this.phoneTool(), this.lookTool(), this.actTool()];
   }
 
   webUi(): WorldWebUiDecl {
@@ -313,6 +341,41 @@ export class FishbowlWorld implements World {
           return `消息发出去了（今天还能发 ${d.day_left ?? '?'} 条）。`;
         }
         return { text: `消息没发出去：${d.reason ?? d.outcome ?? `HTTP ${r.status}`}`, failed: true };
+      },
+    };
+  }
+
+  private lookTool(): ToolDef {
+    return {
+      ...FISHBOWL_TOOL_DECLS.find((d) => d.name === 'fishbowl_look')!,
+      handler: async (args) => {
+        const read: Record<string, unknown> = { topic: String(args.topic ?? '我的') };
+        if (args.page) read.page = Number(args.page);
+        const r = await townRequest(this.opts.townCode, 'isle/look', { read });
+        const d = r.data ?? {};
+        if (r.status === 200 && d.ok) return d.text ?? JSON.stringify(d.items ?? d).slice(0, 2000);
+        return { text: `没查到：${d.text ?? d.code ?? `HTTP ${r.status}`}`, failed: true };
+      },
+    };
+  }
+
+  private actTool(): ToolDef {
+    return {
+      ...FISHBOWL_TOOL_DECLS.find((d) => d.name === 'fishbowl_act')!,
+      handler: async (args) => {
+        const ref = `fb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        let r: TownResponse | null = null;
+        try {
+          r = await townRequest(this.opts.townCode, 'isle/act', { world: args.world, ref });
+        } catch (err) {
+          this.host!.log.warn('isle/act 出错', err);
+        }
+        if (!r || r.status >= 500) {
+          return { text: '岛上没答上来，不知道办没办成。先用 fishbowl_look 看「我的」再决定要不要重做。', failed: true };
+        }
+        const d = r.data ?? {};
+        if (d.ok) return d.text ?? '办好了。';
+        return { text: `没办成（${d.code ?? r.status}）：${d.text ?? ''}`, failed: true };
       },
     };
   }
