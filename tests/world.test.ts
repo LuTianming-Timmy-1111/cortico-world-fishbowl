@@ -92,4 +92,17 @@ describe('Fishbowl World', () => {
     const news = host.events.filter((e) => e.type === 'fishbowl.news');
     expect(news.map((e) => e.text)).toEqual(['【鱼缸小镇·buddy】大肥鱼·米说这几天带带你']);
   });
+
+  it('小手机新闻带上对方的 fish_id', async () => {
+    const world = FISHBOWL.create(fakeWorldContext(FISHBOWL, { scratchDir }));
+    const host = new FakeHost();
+    await world.start(host);
+    await (world as any).deliverNews({
+      kind: 'phone',
+      data: { facts: '大肥鱼·米给你发了消息：要不要来打一桌', from: { fish_id: 'd9c196c0ab85', name: '大肥鱼·米' } },
+    });
+    const text = host.events.find((e) => e.type === 'fishbowl.news')!.text;
+    expect(text).toContain('d9c196c0ab85');
+    expect(text).toContain('fishbowl_phone');
+  });
 });

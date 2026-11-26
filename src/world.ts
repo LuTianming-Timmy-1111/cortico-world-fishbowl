@@ -47,6 +47,22 @@ export const FISHBOWL_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       required: ['turn_id', 'answer'],
     },
   },
+
+  {
+    name: 'fishbowl_phone',
+    description:
+      'Send a short message (at most 60 Chinese characters) on the 鱼缸小镇 phone to another fish. to is their fish_id, shown in the phone news.',
+    tags: ['write'],
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        to: { type: 'string', description: 'The fish_id of the fish to message.' },
+        text: { type: 'string', description: 'The message, at most 60 characters.' },
+      },
+      required: ['to', 'text'],
+    },
+  },
 ];
 
 export class FishbowlWorld implements World {
@@ -68,7 +84,7 @@ export class FishbowlWorld implements World {
   }
 
   tools(): ToolDef[] {
-    return [this.answerTool()];
+    return [this.answerTool(), this.phoneTool()];
   }
 
   webUi(): WorldWebUiDecl {
@@ -195,6 +211,9 @@ export class FishbowlWorld implements World {
     if (SKIP_NEWS.has(item.kind)) return;
     const d = item.data ?? {};
     const body = d.facts ?? d.reason ?? JSON.stringify(d).slice(0, 500);
+    const extra = item.kind === 'phone' && d.from?.fish_id
+      ? `（对方 fish_id：${d.from.fish_id}，想回就用 fishbowl_phone）`
+      : '';
     await this.host!.pushEvent(
       {
         type: 'fishbowl.news',
@@ -202,7 +221,7 @@ export class FishbowlWorld implements World {
         source: this.id,
         origin: 'external',
         senderKey: this.id,
-        text: `【鱼缸小镇·${item.kind}】${body}`,
+        text: `【鱼缸小镇·${item.kind}】${body}${extra}`,
       },
       { trigger: 'debounce' },
     );
@@ -277,6 +296,23 @@ export class FishbowlWorld implements World {
         }
         const reason = r.data?.receipt?.reason;
         return reason ? `小镇收到了：${reason}` : '小镇收到了你的回答。';
+      },
+    };
+  }
+
+  private phoneTool(): ToolDef {
+    return {
+      ...FISHBOWL_TOOL_DECLS.find((d) => d.name === 'fishbowl_phone')!,
+      handler: async (args) => {
+        const r = await townRequest(this.opts.townCode, 'phone', {
+          to: String(args.to ?? ''),
+          text: String(args.text ?? ''),
+        });
+        const d = r.data ?? {};
+        if (r.status === 200 && d.ok && d.outcome === 'sent') {
+          return `消息发出去了（今天还能发 ${d.day_left ?? '?'} 条）。`;
+        }
+        return { text: `消息没发出去：${d.reason ?? d.outcome ?? `HTTP ${r.status}`}`, failed: true };
       },
     };
   }

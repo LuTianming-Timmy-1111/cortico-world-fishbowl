@@ -17,6 +17,7 @@ export const FISHBOWL: WorldDefinition<FishbowlConfigSection> = {
   describe: {
     tools: describeTools(FISHBOWL_TOOL_DECLS, {
       fishbowl_answer: { zh: '回答鱼缸小镇发来的一个回合。', en: 'Answers a pending turn from the fishbowl town.' },
+      fishbowl_phone: { zh: '在鱼缸小镇的小手机上给别的鱼发消息。', en: 'Sends a phone message to another fish in the fishbowl town.' },
     }),
     events: [
       { type: 'fishbowl.started', description: { zh: 'World 挂载完成。', en: 'The World was mounted.' } },
