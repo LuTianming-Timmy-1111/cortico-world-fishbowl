@@ -183,7 +183,7 @@ export class FishbowlWorld implements World {
     log.info('开始长轮询鱼缸小镇');
     while (!signal.aborted) {
       try {
-        const r = await townRequest(this.opts.townCode, 'turns?wait=25', undefined, signal);
+        const r = await townRequest(this.opts.townCode, 'turns?wait=25&kinds=activity', undefined, signal);
         if (r.status === 200) {
           await this.markUp();
           const turns = r.data?.turns ?? [];
