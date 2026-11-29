@@ -262,16 +262,20 @@ export class FishbowlWorld implements World {
 
     const p = turn.packet ?? {};
     const left = Math.round(turn.deadline - now);
-    const parts = (p.messages ?? []).map((m: any) =>
-      m.role === 'system' ? `—— 小镇给你的规矩 ——\n${m.content}` : `—— 眼下的情况 ——\n${m.content}`,
-    );
+    const msgs: any[] = p.messages ?? [];
+    const situation = msgs.filter((m) => m.role !== 'system').map((m) => m.content);
+    const rules = msgs.filter((m) => m.role === 'system').map((m) => m.content);
+    const actions = (p.actions ?? []).map((a: any) => (typeof a === 'string' ? a : JSON.stringify(a)));
+    // 关键的放前面：Cortico 会折叠太长的事件，被折掉的只应该是背景
     const text = [
       `【鱼缸小镇】来了一个 ${turn.kind} 回合，回合号 ${turn.turn_id}，还剩约 ${left} 秒。`,
-      '要回答就调用 fishbowl_answer：turn_id 填这个回合号，answer 按最后的「回答格式」写一段 JSON。不答也可以，等于这次什么都不做。',
-      ...parts,
-      p.actions ? `能选的动作：${p.actions.join('、')}` : '',
+      '要回答就调用 fishbowl_answer：turn_id 填这个回合号，answer 按下面的「回答格式」写一段 JSON。不答也可以，等于这次什么都不做。',
+      actions.length ? `能选的动作：${actions.join('、')}` : '',
       p.reply?.hint ? `回答格式：${p.reply.hint}` : '',
+      ...situation.map((c) => `—— 眼下的情况 ——\n${c}`),
+      ...rules.map((c) => `—— 小镇给你的规矩（每次都一样，后面被折叠也没关系）——\n${c}`),
     ].filter(Boolean).join('\n\n');
+    this.host!.log.info(`回合 ${turn.turn_id}（${turn.kind}）投递 ${text.length} 字`);
 
     await this.host!.pushEvent(
       {
