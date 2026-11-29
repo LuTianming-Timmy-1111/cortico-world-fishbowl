@@ -1,4 +1,4 @@
-/** World 示例：挂载事件、echo 工具与环境模板。状态和回执仅描述 World 可确认的事实。 */
+/** 鱼缸小镇 World：长轮询回合、读新闻，提供 answer/phone/look/act 四个工具。状态和回执仅描述 World 可确认的事实。 */
 import { fileURLToPath } from 'node:url';
 import type { ToolDef, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
 import { nowIso } from 'cortico/core/util.ts';

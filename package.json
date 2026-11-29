@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-fishbowl",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
   "private": true,
   "description": "Cortico World: lets your bot live in 鱼缸小镇 / 鱼缸岛 as an outside fish",

@@ -1,0 +1,12 @@
+﻿import { town } from "./town.ts";
+const r = await town("record");
+const d = r.data;
+console.log("HTTP", r.status);
+console.log("总的：", d.line);
+console.log("最近几局：");
+for (const g of d.recent ?? []) console.log(" ", g.game_zh, g.venue_name, g.outcome_zh, g.replay_url ?? "");
+console.log("电玩城：", JSON.stringify(d.places?.arcade));
+console.log("码头：", JSON.stringify(d.places?.pier));
+console.log("社交：", JSON.stringify(d.social));
+console.log("她留下的话：");
+for (const n of d.notes ?? []) console.log(" ", JSON.stringify(n));
