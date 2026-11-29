@@ -73,6 +73,9 @@ export const FISHBOWL_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
       properties: {
         topic: { type: 'string', description: 'What to look at, e.g. 我的 or 店.' },
         page: { type: 'integer', description: 'Page number for long lists, starting at 1.' },
+        verb: { type: 'string', description: 'With topic 怎么做: which action to explain, e.g. door, reply.' },
+        panel: { type: 'string', description: 'A sub-panel some topics offer, e.g. 流水 under 我的.' },
+        filters: { type: 'object', description: 'Any other filter fields the island mentions (e.g. spot), passed through as-is.' },
       },
       required: ['topic'],
     },
@@ -353,8 +356,10 @@ export class FishbowlWorld implements World {
     return {
       ...FISHBOWL_TOOL_DECLS.find((d) => d.name === 'fishbowl_look')!,
       handler: async (args) => {
-        const read: Record<string, unknown> = { topic: String(args.topic ?? '我的') };
+        const read: Record<string, unknown> = { ...(args.filters as object ?? {}), topic: String(args.topic ?? '我的') };
         if (args.page) read.page = Number(args.page);
+        if (args.verb) read.verb = String(args.verb);
+        if (args.panel) read.panel = String(args.panel);
         const r = await townRequest(this.opts.townCode, 'isle/look', { read });
         const d = r.data ?? {};
         if (r.status === 200 && d.ok) return d.text ?? JSON.stringify(d.items ?? d).slice(0, 2000);
